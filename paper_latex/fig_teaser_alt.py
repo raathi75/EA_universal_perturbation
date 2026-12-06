@@ -5,7 +5,8 @@ Everything shown is real:
     resized and centre-cropped to 512 px as in the notebooks;
   - perturbation: smol_exp/uap_smolvlm/uap_smolvlm256m_linf10.npy (eps = 10/255), shown rescaled to [0, 1];
   - right image: image + v, rounded to 8 bits (what the real pipeline receives);
-  - captions: saved SmolVLM-256M captions through the real pipeline, one tile (week2_step3_eps_sweep.json).
+  - captions: saved SmolVLM-256M captions through the real pipeline in the default 17-tile configuration
+    (week3_strong_adaptive.json: "clean" and "fixed v, no defense").
 
     python fig_teaser_alt.py <folder that contains imagenetv2-matched-frequency-format-val/>
 
@@ -31,7 +32,8 @@ plt.rcParams.update({"font.family": "serif", "font.serif": ["Times New Roman", "
                      "mathtext.fontset": "stix", "font.size": 8})
 
 held = json.load(open(REPO / "stats_audit" / "data" / "heldout_files.json"))["held_out"]
-sweep = json.load(open(RES / "week2_step3_eps_sweep.json", encoding="utf-8"))["captions"]
+caps = json.load(open(RES / "week3_strong_adaptive.json", encoding="utf-8"))["captions"]
+CLEAN, ATTACKED = caps["clean"], caps["fixed v, no defense"]
 v = np.load(RES / "uap_smolvlm256m_linf10.npy")[0].transpose(1, 2, 0).astype(np.float64)     # (512, 512, 3), in [-eps, eps]
 assert v.shape == (512, 512, 3) and abs(np.abs(v).max() - EPS) < 1e-4, (v.shape, np.abs(v).max())
 v_show = np.clip(v / (2 * EPS) + 0.5, 0, 1)                                                  # [-eps, eps] -> [0, 1]
@@ -68,8 +70,8 @@ for j, pos in enumerate(POS):
         if k < 2:
             fig.text((x + S + GAP / 2) / FW, (Y_IMG + S / 2) / FH, "+" if k == 0 else "=", fontsize=13, color=INK,
                      ha="center", va="center")
-    lines = [("Clean:", INK2, short(sweep["clean"][pos])),
-             ("Attacked:", RED, short(sweep["universal v eps10"][pos]))]
+    lines = [("Clean:", INK2, short(CLEAN[pos])),
+             ("Attacked:", RED, short(ATTACKED[pos]))]
     for r, (lab, col, cap) in enumerate(lines):
         y = (Y_IMG - 0.13 - r * 0.30) / FH
         fig.text(x0 / FW, y, lab, fontsize=7.8, color=col, weight="bold", va="top")
@@ -77,4 +79,4 @@ for j, pos in enumerate(POS):
 (HERE / "fig").mkdir(exist_ok=True)
 fig.savefig(HERE / "fig" / "teaser_alt.pdf"); fig.savefig(HERE / "fig" / "teaser_alt.png", dpi=200)
 for pos in POS:
-    print(pos, held[pos]["file"], "|", sweep["clean"][pos], "|", sweep["universal v eps10"][pos])
+    print(pos, held[pos]["file"], "|", CLEAN[pos], "|", ATTACKED[pos])
